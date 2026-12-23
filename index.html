@@ -150,6 +150,16 @@
     font-size:9.5px;letter-spacing:.3em;font-family:var(--sans);padding:6px 0 6px 12px;
   }
 
+  #soundToggle{
+    position:fixed;right:18px;z-index:6;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+    background:none;border:none;cursor:pointer;
+    color:rgba(215,183,122,.72);font-size:10.5px;letter-spacing:.3em;
+    font-family:var(--sans);padding:10px 2px 10px 14px;
+    text-shadow:0 1px 12px rgba(0,0,0,.6);
+  }
+  #soundToggle.off{color:rgba(143,155,175,.5)}
+
   /* ---------- 愿望送达浮现 ---------- */
   #toast{
     position:fixed;left:50%;top:16%;z-index:6;pointer-events:none;
@@ -334,6 +344,8 @@
     <button id="previewLink" type="button">预览零点</button>
   </footer>
 </main>
+
+<button id="soundToggle" type="button" aria-label="声音开关">声音 · 开</button>
 
 <div id="toast">愿望已经送达</div>
 
@@ -2901,137 +2913,246 @@ const Spark = {
 
 
 const soundManager = {
-	baseURL: '',
-	ctx: new (window.AudioContext || window.webkitAudioContext),
-	sources: {
-		lift: {
-			volume: 1,
-			playbackRateMin: 0.85,
-			playbackRateMax: 0.95,
-			fileNames: [
-				'lift1.mp3',
-				'lift2.mp3',
-				'lift3.mp3'
-			]
-		},
-		burst: {
-			volume: 1,
-			playbackRateMin: 0.8,
-			playbackRateMax: 0.9,
-			fileNames: [
-				'burst1.mp3',
-				'burst2.mp3'
-			]
-		},
-		burstSmall: {
-			volume: 0.25,
-			playbackRateMin: 0.8,
-			playbackRateMax: 1,
-			fileNames: [
-				'burst-sm-1.mp3',
-				'burst-sm-2.mp3'
-			]
-		},
-		crackle: {
-			volume: 0.2,
-			playbackRateMin: 1,
-			playbackRateMax: 1,
-			fileNames: ['crackle1.mp3']
-		},
-		crackleSmall: {
-			volume: 0.3,
-			playbackRateMin: 1,
-			playbackRateMax: 1,
-			fileNames: ['crackle-sm-1.mp3']
-		}
-	},
+	// V4: 程序合成烟花声（WebAudio，零音频文件）。引擎钩子不变：
+	// lift=升空哨音 / burst=爆炸轰鸣 / burstSmall=小爆 / crackle=噼啪 / crackleSmall=小噼啪。
+	enabled: true,        // 默认开，首次点击/触摸解锁后生效
+	unlocked: false,
+	ctx: null,
+	master: null,
+	reverbSend: null,
+	noiseBuf: null,
+	_lastSmallBurstTime: 0,
+	_lastCrackleTime: 0,
+	_activeBooms: 0,
+	probe: { calls: {}, unlocks: 0 },
 
 	preload() { return Promise.resolve(); },
-	
-	pauseAll() {
-		this.ctx.suspend();
+	pauseAll() { /* 由页面声音开关统一控制，引擎状态机不干预 */ },
+	resumeAll() { if (this.enabled && this.unlocked && this.ctx) this.ctx.resume(); },
+
+	setEnabled(on) {
+		this.enabled = !!on;
+		if (!this.ctx) return;
+		if (this.enabled) { this.unlock(); }
+		else if (this.ctx.state === 'running') { this.ctx.suspend(); }
 	},
 
-	resumeAll() {
-		// Play a sound with no volume for iOS. This 'unlocks' the audio context when the user first enables sound.
-		this.playSound('lift', 0);
-		// Chrome mobile requires interaction before starting audio context.
-		// The sound toggle button is triggered on 'touchstart', which doesn't seem to count as a full
-		// interaction to Chrome. I guess it needs a click? At any rate if the first thing the user does
-		// is enable audio, it doesn't work. Using a setTimeout allows the first interaction to be registered.
-		// Perhaps a better solution is to track whether the user has interacted, and if not but they try enabling
-		// sound, show a tooltip that they should tap again to enable sound.
-		setTimeout(() => {
-			this.ctx.resume();
-		}, 250);
-	},
-	
-	// Private property used to throttle small burst sounds.
-	_lastSmallBurstTime: 0,
+	// 必须在用户手势里调用（iOS/Chrome 自动播放限制）。
+	unlock() {
+		if (!this.ctx) {
+			const AC = window.AudioContext || window.webkitAudioContext;
+			if (!AC) return;
+			this.ctx = new AC();
+			const ctx = this.ctx;
 
-	/**
-	 * Play a sound of `type`. Will randomly pick a file associated with type, and play it at the specified volume
-	 * and play speed, with a bit of random variance in play speed. This is all based on `sources` config.
-	 *
-	 * @param  {string} type - The type of sound to play.
-	 * @param  {?number} scale=1 - Value between 0 and 1 (values outside range will be clamped). Scales less than one
-	 *                             descrease volume and increase playback speed. This is because large explosions are
-	 *                             louder, deeper, and reverberate longer than small explosions.
-	 *                             Note that a scale of 0 will mute the sound.
-	 */
-	playSound(type, scale=1) { return; // audio stripped
-		if (false) {
-		// Ensure `scale` is within valid range.
-		scale = MyMath.clamp(scale, 0, 1);
+			// 主链：增益 -> 压缩限幅（零点齐射不爆音）-> 输出
+			this.master = ctx.createGain();
+			this.master.gain.value = 0.9;
+			const comp = ctx.createDynamicsCompressor();
+			comp.threshold.value = -16;
+			comp.knee.value = 22;
+			comp.ratio.value = 14;
+			comp.attack.value = 0.003;
+			comp.release.value = 0.28;
+			this.master.connect(comp);
+			comp.connect(ctx.destination);
 
-		// Disallow starting new sounds if sound is disabled, app is running in slow motion, or paused.
-		// Slow motion check has some wiggle room in case user doesn't finish dragging the speed bar
-		// *all* the way back.
-		if (!canPlaySoundSelector() || simSpeed < 0.95) {
-			return;
-		}
-		
-		// Throttle small bursts, since floral/falling leaves shells have a lot of them.
-		if (type === 'burstSmall') {
-			const now = Date.now();
-			if (now - this._lastSmallBurstTime < 20) {
-				return;
+			// 程序生成混响脉冲：噪声衰减，给爆炸加空间/距离感
+			const irLen = Math.floor(ctx.sampleRate * 1.9);
+			const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+			for (let ch = 0; ch < 2; ch++) {
+				const d = ir.getChannelData(ch);
+				for (let i = 0; i < irLen; i++) {
+					d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6);
+				}
 			}
+			const verb = ctx.createConvolver();
+			verb.buffer = ir;
+			const verbGain = ctx.createGain();
+			verbGain.gain.value = 0.32;
+			this.reverbSend = ctx.createGain();
+			this.reverbSend.gain.value = 1;
+			this.reverbSend.connect(verb);
+			verb.connect(verbGain);
+			verbGain.connect(this.master);
+
+			// 共享白噪声缓冲（2 秒）
+			const nLen = ctx.sampleRate * 2;
+			this.noiseBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+			const nd = this.noiseBuf.getChannelData(0);
+			let last = 0;
+			for (let i = 0; i < nLen; i++) {
+				const white = Math.random() * 2 - 1;
+				// 轻微褐化，低频更厚
+				last = (last + 0.04 * white) / 1.04;
+				nd[i] = (white * 0.55 + last * 2.4) * 0.7;
+			}
+		}
+		if (this.ctx.state !== 'running') this.ctx.resume();
+		// iOS 解锁：播一段静音
+		try {
+			const src = this.ctx.createBufferSource();
+			src.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+			src.connect(this.ctx.destination);
+			src.start(0);
+		} catch (e) {}
+		if (!this.unlocked) { this.unlocked = true; this.probe.unlocks++; }
+	},
+
+	_noise(dur) {
+		const src = this.ctx.createBufferSource();
+		src.buffer = this.noiseBuf;
+		src.loop = true;
+		src.playbackRate.value = 0.85 + Math.random() * 0.3;
+		return src;
+	},
+
+	_out(gainValue, wet) {
+		const g = this.ctx.createGain();
+		g.gain.value = gainValue;
+		g.connect(this.master);
+		if (wet > 0) {
+			const send = this.ctx.createGain();
+			send.gain.value = wet;
+			g.connect(send);
+			send.connect(this.reverbSend);
+		}
+		return g;
+	},
+
+	// 升空：轻哨音 + 气流声，音量克制
+	_lift() {
+		const ctx = this.ctx, t = ctx.currentTime;
+		const dur = 0.55 + Math.random() * 0.35;
+		const f0 = 620 + Math.random() * 260;
+		const osc = ctx.createOscillator();
+		osc.type = 'sine';
+		osc.frequency.setValueAtTime(f0, t);
+		osc.frequency.exponentialRampToValueAtTime(f0 * (2.1 + Math.random() * 0.5), t + dur);
+		const og = this._out(0, 0.12);
+		og.gain.setValueAtTime(0, t);
+		og.gain.linearRampToValueAtTime(0.028 + Math.random() * 0.014, t + dur * 0.45);
+		og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+		osc.connect(og);
+		osc.start(t); osc.stop(t + dur + 0.05);
+
+		const noise = this._noise(dur);
+		const bp = ctx.createBiquadFilter();
+		bp.type = 'bandpass'; bp.Q.value = 1.1;
+		bp.frequency.setValueAtTime(420, t);
+		bp.frequency.exponentialRampToValueAtTime(1900, t + dur);
+		const ng = this._out(0, 0.1);
+		ng.gain.setValueAtTime(0, t);
+		ng.gain.linearRampToValueAtTime(0.02, t + dur * 0.6);
+		ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+		noise.connect(bp); bp.connect(ng);
+		noise.start(t, Math.random()); noise.stop(t + dur + 0.05);
+	},
+
+	// 爆炸：初始脆响 + 低频轰鸣 + 次低频体感，scale 越大越响越沉
+	_boom(scale, small) {
+		const ctx = this.ctx;
+		// 声速延迟感：远近随机，0~70ms
+		const dist = Math.random();               // 0 近 1 远
+		const t = ctx.currentTime + dist * 0.07;
+		const size = small ? 0.35 + scale * 0.3 : 0.55 + scale * 0.65;
+		const crowd = Math.max(0.45, 1 - this._activeBooms * 0.11); // 齐射时自动收音量
+		const peak = (small ? 0.34 : 0.95) * size * (1 - dist * 0.38) * crowd;
+		const decay = (small ? 0.55 : 1.25) + size * 0.9 + dist * 0.5;
+		const wet = 0.22 + dist * 0.55;
+		this._activeBooms++;
+		setTimeout(() => { this._activeBooms = Math.max(0, this._activeBooms - 1); }, decay * 1000);
+
+		// 1) 爆开瞬间的脆响（高频噪声短促）
+		const crack = this._noise(0.12);
+		const hp = ctx.createBiquadFilter();
+		hp.type = 'highpass'; hp.frequency.value = 900;
+		const cg = this._out(0, wet * 0.5);
+		cg.gain.setValueAtTime(peak * 0.5, t);
+		cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+		crack.connect(hp); hp.connect(cg);
+		crack.start(t, Math.random()); crack.stop(t + 0.15);
+
+		// 2) 主轰鸣：噪声过低通，截止频率随时间下扫（空气吸收感）
+		const body = this._noise(decay);
+		const lp = ctx.createBiquadFilter();
+		lp.type = 'lowpass'; lp.Q.value = 0.6;
+		lp.frequency.setValueAtTime((small ? 1500 : 1050) * (1 - dist * 0.45), t);
+		lp.frequency.exponentialRampToValueAtTime(72, t + decay * 0.85);
+		const bg = this._out(0, wet);
+		bg.gain.setValueAtTime(0, t);
+		bg.gain.linearRampToValueAtTime(peak, t + 0.012);
+		bg.gain.exponentialRampToValueAtTime(peak * 0.32, t + decay * 0.32);
+		bg.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+		body.connect(lp); lp.connect(bg);
+		body.start(t, Math.random()); body.stop(t + decay + 0.05);
+
+		// 3) 次低频：大弹才有，手机扬声器也带一点体感
+		if (!small) {
+			const sub = ctx.createOscillator();
+			sub.type = 'sine';
+			const sf = 58 + Math.random() * 14;
+			sub.frequency.setValueAtTime(sf, t);
+			sub.frequency.exponentialRampToValueAtTime(30, t + decay * 0.7);
+			const sg = this._out(0, wet * 0.4);
+			sg.gain.setValueAtTime(0, t);
+			sg.gain.linearRampToValueAtTime(peak * 0.55, t + 0.02);
+			sg.gain.exponentialRampToValueAtTime(0.0001, t + decay * 0.8);
+			sub.connect(sg);
+			sub.start(t); sub.stop(t + decay);
+		}
+	},
+
+	// 噼啪：高频噪声 + 随机尖峰增益曲线（柳/闪烁弹的碎裂声）
+	_crackle(small) {
+		const ctx = this.ctx, t = ctx.currentTime + 0.03;
+		const dur = small ? 0.9 + Math.random() * 0.5 : 1.7 + Math.random() * 1.1;
+		const peak = small ? 0.10 : 0.17;
+		const noise = this._noise(dur);
+		const bp = ctx.createBiquadFilter();
+		bp.type = 'bandpass'; bp.Q.value = 0.7;
+		bp.frequency.value = 2600 + Math.random() * 1600;
+		const g = this._out(0, 0.35);
+		const pts = 240, curve = new Float32Array(pts);
+		for (let i = 0; i < pts; i++) {
+			const env = Math.pow(1 - i / pts, 1.35);
+			// 稀疏随机尖峰，密度随时间变稀
+			const density = 0.34 * (1 - i / pts) + 0.05;
+			curve[i] = Math.random() < density
+				? peak * env * (0.35 + Math.random() * 0.95)
+				: peak * env * 0.012;
+		}
+		g.gain.setValueCurveAtTime(curve, t, dur);
+		noise.connect(bp); bp.connect(g);
+		noise.start(t, Math.random()); noise.stop(t + dur + 0.05);
+	},
+
+	playSound(type, scale = 1) {
+		if (!this.enabled || !this.unlocked || !this.ctx) return;
+		if (scale <= 0) return;
+		scale = Math.min(1, Math.max(0.05, scale));
+		const now = Date.now();
+		if (type === 'burstSmall') {
+			if (now - this._lastSmallBurstTime < 34) return;
 			this._lastSmallBurstTime = now;
 		}
-		
-		const source = this.sources[type];
-
-		if (!source) {
-			throw new Error(`Sound of type "${type}" doesn't exist.`);
+		if (type === 'crackle' || type === 'crackleSmall') {
+			if (now - this._lastCrackleTime < 320) return;
+			this._lastCrackleTime = now;
 		}
-		
-		const initialVolume = source.volume;
-		const initialPlaybackRate = MyMath.random(
-			source.playbackRateMin,
-			source.playbackRateMax
-		);
-		
-		// Volume descreases with scale.
-		const scaledVolume = initialVolume * scale;
-		// Playback rate increases with scale. For this, we map the scale of 0-1 to a scale of 2-1.
-		// So at a scale of 1, sound plays normally, but as scale approaches 0 speed approaches double.
-		const scaledPlaybackRate = initialPlaybackRate * (2 - scale);
-		
-		const gainNode = this.ctx.createGain();
-		gainNode.gain.value = scaledVolume;
-
-		const buffer = MyMath.randomChoice(source.buffers);
-		const bufferSource = this.ctx.createBufferSource();
-		bufferSource.playbackRate.value = scaledPlaybackRate;
-		bufferSource.buffer = buffer;
-		bufferSource.connect(gainNode);
-		gainNode.connect(this.ctx.destination);
-		bufferSource.start(0);
-	}
+		const fire = () => {
+			this.probe.calls[type] = (this.probe.calls[type] || 0) + 1;
+			if (type === 'lift') this._lift();
+			else if (type === 'burst') this._boom(scale, false);
+			else if (type === 'burstSmall') this._boom(scale, true);
+			else if (type === 'crackle') this._crackle(false);
+			else if (type === 'crackleSmall') this._crackle(true);
+		};
+		if (this.ctx.state === 'running') fire();
+		else this.ctx.resume().then(fire).catch(() => {});
 	}
 };
-
+window.__fwSound = soundManager;
 
 
 
@@ -3209,6 +3330,22 @@ if (IS_HEADER) {
   });
   document.getElementById("previewLink").addEventListener("click", function(){
     location.search = "?preview=1";
+  });
+
+  /* ================= 声音：首次手势解锁，角落开关 ================= */
+  var soundBtn = document.getElementById("soundToggle");
+  function unlockSound(){ try { soundManager.unlock(); } catch(e){} }
+  document.addEventListener("pointerdown", unlockSound, {capture:true});
+  document.addEventListener("touchend", unlockSound, {capture:true});
+  document.addEventListener("keydown", unlockSound, {capture:true});
+  soundBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+  soundBtn.addEventListener("click", function(e){
+    e.stopPropagation();
+    var on = !soundManager.enabled;
+    soundManager.setEnabled(on);
+    if (on) unlockSound();
+    soundBtn.textContent = on ? "声音 · 开" : "声音 · 关";
+    soundBtn.classList.toggle("off", !on);
   });
 
   /* ================= 主循环 ================= */
