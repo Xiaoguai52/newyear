@@ -17,3 +17,7 @@
 烟花引擎：Firework Simulator v2 by Caleb Miller (MIT License)，配色与节奏为本页定制。
 
 视频素材："Fireworks at Night" by Denys Gromov — Pexels License（免费商用、无需署名）— https://www.pexels.com/video/fireworks-at-night-14875800/ （截取 20 秒、转 30fps、去音频、压缩）
+
+
+## V8（GPT 二轮克制/删减）
+第一屏只留无边框入口「✦ 轻点夜空，放一朵烟花」；愿望入口后置信件区；声音改右上角极小图标；倒计时只留中文单位、统一象牙白淡冒号；金色只留烟花/极小标签/零点；GPT 色板 #05070C/#070A12/#0D1320/#F2EDE3/#C8A96A；最后10秒背景变暗、元素淡出、倒计时放大；零点停顿→00:00→HELLO, 2027；愿望仪式补「愿它在新的一年发生」。
