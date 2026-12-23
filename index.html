@@ -14,7 +14,7 @@
     --gold:#D7B77A;
     --gold-soft:#F5D99C;
     --copper:#B96E50;
-    --serif:"Songti SC","STSong","Noto Serif SC",Georgia,"Times New Roman",serif;
+    --serif:"Songti SC","STSong","Noto Serif SC","Noto Serif CJK SC",Georgia,"Times New Roman",serif;
     --sans:"PingFang SC","Helvetica Neue",Inter,-apple-system,"Microsoft YaHei",sans-serif;
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -446,6 +446,114 @@
   body.bursting h1{opacity:1!important}
   body.final10 .hero h1{opacity:.14!important}
   #soundToggle{right:14px;padding:10px 6px;color:rgba(242,237,227,.78)}
+
+  /* ================= V9 · 海报版心 =================
+     主角：倒计时版心（上下发丝线框定的数字带）
+     网格：全页一条左基线 28px，全部左对齐；底部一行 folio 收尾
+     层级：眉题 → 大标题 → 版心 → folio；信件为不透明纸面 */
+  :root{--margin:28px;--hair:rgba(242,237,227,.22);--hair-soft:rgba(242,237,227,.12)}
+  .hero{padding-left:var(--margin);padding-right:var(--margin);
+    padding-bottom:calc(env(safe-area-inset-bottom,0px) + 26px)}
+  .hero::before{height:58%}
+  .topbar{font-size:9.5px;letter-spacing:.38em}
+  .topbar-r{margin-right:40px}
+  .side-date{position:absolute;right:13px;top:118px;writing-mode:vertical-rl;
+    font-size:8.5px;letter-spacing:.42em;text-transform:uppercase;
+    color:rgba(242,237,227,.34);text-shadow:0 1px 14px rgba(0,0,0,.9)}
+  /* 标题块 */
+  .title-block{margin-bottom:0}
+  .eyebrow{display:flex;align-items:center;gap:16px;
+    font-family:var(--serif);font-size:12px;letter-spacing:.62em;
+    color:rgba(242,237,227,.66);text-shadow:0 1px 18px rgba(0,0,0,.95)}
+  .eyebrow-line{flex:0 0 30px;height:1px;background:rgba(242,237,227,.4)}
+  h1{margin-top:20px;font-size:clamp(42px,12vw,52px);font-weight:500;
+    letter-spacing:.06em;line-height:1.15;white-space:nowrap}
+  @media (min-width:760px){h1{font-size:58px}}
+  /* 倒计时版心 */
+  .count{margin-top:46px;border-top:1px solid var(--hair);
+    border-bottom:1px solid var(--hair-soft);padding:16px 0 20px}
+  .count-head{display:flex;justify-content:space-between;align-items:baseline;
+    font-size:10px;letter-spacing:.34em;color:rgba(242,237,227,.5);
+    text-shadow:0 1px 16px rgba(0,0,0,.95)}
+  .count-target{font-size:9.5px;letter-spacing:.22em;color:rgba(242,237,227,.38);
+    font-variant-numeric:tabular-nums}
+  .count-row{margin-top:18px;align-items:baseline}
+  .unit{flex:1}
+  .unit + .unit{padding-left:0}
+  .num{font-size:clamp(50px,14.6vw,60px);font-weight:200;letter-spacing:0}
+  @media (min-width:760px){.num{font-size:66px}}
+  .colon{font-size:clamp(36px,10.4vw,44px);line-height:1;color:rgba(242,237,227,.3);
+    padding:0 6px 0 2px;transform:translateY(-4px)}
+  .lab{margin-top:12px;font-family:var(--serif);font-size:11px;letter-spacing:.5em;
+    color:rgba(242,237,227,.46)}
+  /* 底部 folio：一行收尾 */
+  .folio{margin-top:52px;display:flex;justify-content:space-between;align-items:baseline}
+  .actions{margin-top:0;padding-top:0;align-items:flex-start;text-align:left}
+  .hint{font-size:11.5px;letter-spacing:.4em;text-indent:0;color:rgba(242,237,227,.62)}
+  .hint .spark{margin-right:12px;font-size:10px}
+  .scroll-cue{margin-top:0;justify-content:flex-end;gap:10px;
+    font-size:11.5px;letter-spacing:.4em;color:rgba(242,237,227,.5)}
+  .cue-arrow{font-size:10px;color:rgba(242,237,227,.5)}
+  /* 开场/终局选择器补 title-block */
+  .hero .title-block{opacity:0;transform:translateY(10px);
+    transition:opacity 2.4s ease,transform 2.4s ease}
+  body.lit .hero .title-block{opacity:1;transform:none;transition-delay:.45s}
+  body.final10 .hero .title-block{opacity:.14!important;transition:opacity 2.4s ease}
+  body.celebrating .hero .title-block{opacity:0!important;transition:opacity 1.6s ease;pointer-events:none}
+  body.final10 .count{transform:none}
+  body.final10 .num{font-size:clamp(56px,16.4vw,68px)}
+  /* ---------- 信件：不透明纸面 ---------- */
+  .letter{background:linear-gradient(180deg,#0A0D15 0%,#070A11 100%);
+    border-top:1px solid var(--hair-soft);
+    max-width:none;padding:64px var(--margin) 72px}
+  .letter>*{max-width:504px;margin-left:auto;margin-right:auto}
+  .letter-folio{display:flex;justify-content:space-between;align-items:baseline;
+    font-size:9.5px;letter-spacing:.38em;text-transform:uppercase;
+    color:rgba(242,237,227,.42);padding-bottom:18px;
+    border-bottom:1px solid var(--hair-soft)}
+  .letter h2{margin-top:52px;font-size:32px;font-weight:500;letter-spacing:.08em;line-height:1.55}
+  .letter .byline{margin-top:34px;font-family:var(--serif);font-size:12.5px;
+    letter-spacing:.34em;color:rgba(242,237,227,.58);line-height:1.9}
+  .letter p{margin-top:30px;font-family:var(--serif);font-size:15.5px;
+    line-height:2.15;letter-spacing:.045em;color:rgba(242,237,227,.82)}
+  .letter p.byline{margin-top:34px}
+  .letter .sign{margin-top:60px;text-align:right;font-size:10px;
+    letter-spacing:.36em;line-height:2.3;color:rgba(242,237,227,.44)}
+  .letter .sign .gb{color:rgba(242,237,227,.66)}
+  .wish-link{width:100%;margin-top:56px;display:flex;justify-content:space-between;
+    align-items:baseline;padding:20px 2px;
+    border-top:1px solid var(--hair-soft);border-bottom:1px solid var(--hair-soft);
+    font-size:13.5px;letter-spacing:.3em;color:rgba(242,237,227,.8);text-align:left}
+  .wish-arrow{font-family:var(--sans);font-size:13px;color:rgba(242,237,227,.5)}
+  footer{background:#070A11;max-width:none;
+    padding-left:var(--margin);padding-right:var(--margin)}
+  footer>*{max-width:504px}
+  /* 抽屉：纸面化，去圆角药丸 */
+  #drawer{background:#0B0E16;border-top:1px solid var(--hair);border-radius:0;
+    padding-left:var(--margin);padding-right:var(--margin)}
+  #drawer .grip{width:34px;height:2px;border-radius:0;background:rgba(242,237,227,.28)}
+  #drawer h3{font-weight:500;letter-spacing:.14em}
+  #wishText{border-radius:0;background:rgba(242,237,227,.03);
+    border:1px solid var(--hair-soft)}
+  #saveWish{border-radius:0;letter-spacing:.34em;text-indent:.34em;padding:16px 0}
+  /* 庆祝层与版心同语言 */
+  #celebrate .year{letter-spacing:.14em;text-indent:.14em}
+  #celebrate .echo{letter-spacing:.34em;text-indent:.34em}
+
+  /* V9 r2 */
+  #soundToggle{right:18px;padding:10px 4px}
+  .side-date{color:rgba(242,237,227,.42)}
+  .letter p{text-align:justify;text-justify:inter-ideograph}
+  .letter .byline{text-align:left}
+  .letter .sign{display:flex;justify-content:flex-end;align-items:flex-end;gap:20px}
+  .seal{display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;background:#A63D2F;color:#F6E9E2;
+    font-family:var(--serif);font-size:14px;letter-spacing:0;line-height:1;
+    border-radius:2px;opacity:.92}
+
+  /* V9 r3: 防移动端 shrink-to-fit 撑宽布局视口 */
+  html,body{overflow-x:clip;max-width:100%}
+  .grain{inset:0}
 </style>
 </head>
 <body>
@@ -498,11 +606,15 @@
       <span>2026 <span class="dot">—</span> 2027</span>
       <span class="topbar-r">Before Zero</span>
     </div>
+    <div class="side-date" aria-hidden="true">31 Dec — 01 Jan · Nanning</div>
     <div class="spacer"></div>
-    <h1>零点之前，夜色还长。</h1>
+    <div class="title-block">
+      <div class="eyebrow"><span class="eyebrow-line"></span>零点之前</div>
+      <h1>夜色还长。</h1>
+    </div>
 
     <div class="count" id="count">
-      <div class="count-rule"></div>
+      <div class="count-head"><span>距离二〇二七</span><span class="count-target">2027.01.01 · 00:00</span></div>
       <div class="count-row">
         <div class="unit"><div class="num" id="d">--</div><div class="lab">天</div></div><div class="colon" aria-hidden="true">:</div>
         <div class="unit"><div class="num" id="h">--</div><div class="lab">时</div></div><div class="colon" aria-hidden="true">:</div>
@@ -511,24 +623,26 @@
       </div>
     </div>
 
-    <div class="actions">
-      <span class="hint"><i class="spark" aria-hidden="true">✦</i>轻点夜空，放一朵烟花</span>
+    <div class="folio">
+      <div class="actions">
+        <span class="hint"><i class="spark" aria-hidden="true">✦</i>轻点夜空</span>
+      </div>
+      <div class="scroll-cue"><span>一封信</span><span class="cue-arrow" aria-hidden="true">↓</span></div>
     </div>
-    <div class="scroll-cue"><span>还有几句话，想留给新的一年。</span><span class="cue-line" aria-hidden="true"></span><span class="cue-arrow" aria-hidden="true">↓</span></div>
   </section>
 
   <section class="letter">
-    <div class="rule"></div>
+    <div class="letter-folio"><span>A Letter</span><span>No. 01 — 2027</span></div>
     <h2>新的一年，<br>还是我们。</h2>
-    <p><span class="names">爸爸、妈妈、豆豆，还有小乖。</span></p>
+    <p class="byline"><span class="names">爸爸 · 妈妈 · 豆豆 · 小乖</span></p>
     <p>这一年有赶路的清晨，有加班的深夜，也有一起看过的演唱会、一起走过的城市，和一只永远在等门的小猫。</p>
     <p>新的一年不求大富大贵，只希望平平安安、健健康康——每一次回家，都有人在等；每一次出门，都有人惦记。</p>
     <p>零点之后，故事继续。</p>
     <div class="sign">
-      <span class="gb">Goodbye 2026.</span><br>
-      Hello 2027.
+      <span class="sign-text"><span class="gb">Goodbye 2026.</span><br>Hello 2027.</span>
+      <span class="seal" aria-hidden="true">乖</span>
     </div>
-    <button class="wish-link" id="openWish" type="button">写一句给 2027 的愿望</button>
+    <button class="wish-link" id="openWish" type="button"><span>写一句给 2027 的愿望</span><span class="wish-arrow" aria-hidden="true">→</span></button>
   </section>
 
   <footer>
